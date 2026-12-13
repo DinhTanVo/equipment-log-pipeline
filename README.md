@@ -1,4 +1,3 @@
-# Equipment Log Pipeline
 
 ## Project Overview
 
