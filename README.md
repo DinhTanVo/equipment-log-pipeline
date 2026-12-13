@@ -1,66 +1,188 @@
 # Equipment Log Pipeline
 
-A small Python portfolio project that retrieves simulated semiconductor equipment measurements, validates them, and prepares them for analysis. **No desktop app, database server, or Excel file is required for the demo.** The example schema and workflow are illustrative, not a description of Intel's systems.
+## Project Overview
 
-## Run the demo
+A reusable Python pipeline designed to demonstrate how manufacturing engineers can retrieve, process, and validate semiconductor equipment measurements from different data sources.
 
-Use Python 3.11 or later. Open a terminal in the extracted folder and run:
+The project separates database connections, SQL queries, field mappings, and data validation into independent modules, allowing new processes and queries to be added without rewriting the main pipeline.
 
-```sh
+## Equipment Data Retrieval Workflow
+
+![Equipment Data Retrieval Workflow](./equipment-log-flow.png)
+
+### 01. Configuration
+
+Define the data source, measurement query, equipment ID, and time window in `config.py`.
+
+### 02. Data Connection
+
+Connect to the selected database using `connection.py`.
+
+- SQLite: Local simulated database.
+- SQL Server: Optional server connection.
+- MES: Simulated response for demonstrating alternative data retrieval.
+
+### 03. Data Extraction and Mapping
+
+Retrieve equipment measurements using predefined SQL queries or simulated MES records.
+
+- `sql_query.py`: Stores reusable SQL queries.
+- `mes_fields.py`: Maps MES fields to common column names.
+- `sources.py`: Executes the selected retrieval method.
+
+### 04. Data Transformation and Validation
+
+Apply shared Python validation rules in `transform.py`:
+
+- Identify missing values.
+- Detect invalid measurements.
+- Identify duplicate records.
+- Flag conflicting records.
+- Preserve source record IDs and rejection reasons.
+- Standardize timestamps and measurement structure.
+
+Valid measurements outside specification are retained for engineering investigation.
+
+### 05. Engineering Analysis
+
+Prepare validated measurements for statistical analysis.
+
+The optional `jmp_loader.py` module is designed to load processed measurements directly into a native JMP data table without intermediate Excel or CSV files.
+
+## Project Structure
+
+| File | Responsibility |
+|---|---|
+| config.py | Run parameters and measurement profiles |
+| connection.py | Database connection management |
+| sql_query.py | Reusable SQL queries |
+| mes_fields.py | MES field mapping |
+| demo_data.py | Simulated equipment measurements |
+| sources.py | Data extraction and mapping |
+| transform.py | Data cleaning and validation |
+| jmp_loader.py | Optional direct JMP integration |
+| main.py | Main pipeline execution |
+| tests/ | Pipeline validation tests |
+
+## Technology Stack
+
+- Python
+- SQL
+- SQLite
+- SQL Server (integration-ready)
+- MES (simulated response)
+- JMP (integration-ready)
+
+## Run the Demo
+
+Python 3.11 or later is recommended.
+
+```bash
 python main.py
 ```
 
-The default run creates an in-memory SQLite database, loads the simulated flip-chip records, and prints **5 extracted, 2 valid, and 3 rejected**. The database disappears when the run ends. There are no third-party dependencies for the SQLite or MES fixture demo.
+No external database server or third-party Python package is required for the default SQLite demo.
 
-| Try this in `config.py` | What you should see |
-| --- | --- |
-| Keep `SOURCE = "sqlite"` and the default query | `F001` and `F004` both survive, even though both read `0.18 um`. |
-| Set `SOURCE = "mes_fixture"` and leave the other settings alone | The same valid IDs and values and the same rejection reasons, with different source metadata. |
-| Set `QUERY = "reflow_peak_temp"` and `EQUIPMENT_ID = "OVEN-01"` | `3 extracted, 2 valid, 1 rejected` in either demo source. |
+## Configuration
 
-## How the pipeline works
-
-| Step | File | What to look for |
-| --- | --- | --- |
-| 1. Select the run | [`config.py`](config.py) | Change the source, query key, equipment ID, and UTC time window. |
-| 2. Open the database | [`connection.py`](connection.py) | SQLite opens locally. SQL Server reads the connection string from the environment. The MES fixture does not use a database connection. |
-| 3. Retrieve and map | [`sources.py`](sources.py), [`sql_query.py`](sql_query.py), [`mes_fields.py`](mes_fields.py) | `sources.py` selects a named query and binds the equipment and time values, or applies the MES field mapping to a fixture. |
-| 4. Validate | [`transform.py`](transform.py) | Flag null, invalid, duplicate, or conflicting records. Preserve source IDs and do not discard valid out-of-spec readings. |
-| 5. Review or load | [`main.py`](main.py), [`jmp_loader.py`](jmp_loader.py) | Print valid and rejected records, or optionally create a native JMP data table. |
-
-Read `main.py` first. The central two lines are:
+Modify `config.py` to change the retrieval parameters.
 
 ```python
-rows = fetch(source, query, equipment, start, end)
-return validate(rows, source, config.QUERY_PROFILES[query])
+SOURCE = "sqlite"
+QUERY = "flip_chip_x_offset"
+EQUIPMENT_ID = "E09A"
+START_UTC = "2026-01-06T08:00:00Z"
+END_UTC = "2026-01-06T09:00:00Z"
+LOAD_INTO_JMP = False
 ```
 
-The first line changes its retrieval method based on the source. The second applies the same validation regardless of source. The demo reads measurement rows; it does not parse free-form equipment log text or join live sources.
+## Supported Demo Processes
 
-## Add a query without changing the pipeline
+| Process | Measurement | Unit |
+|---|---|---|
+| Flip-chip attach | X placement offset | µm |
+| Reflow | Peak temperature | °C |
 
-1. Add a named entry to `SQL_QUERIES` in `sql_query.py`. Put the SQL in a triple-quoted string. Keep the three `?` placeholders in order: equipment ID, inclusive start, exclusive end. Return `source_record_id`, `equipment_id`, `timestamp_utc`, `raw_value`, and `unit`.
-2. Add a matching `QUERY_PROFILES` entry in `config.py` with the process, parameter label, and expected unit. Select that key as `QUERY`.
-3. Make sure the source contains the fields your SQL selects. If you also want a matching MES demo, register a fixture for that query in `demo_data.py`.
+## Demo Results
 
-To change how a simulated MES payload maps to the shared fields, edit `MES_FIELDS` in `mes_fields.py`. The keys are the common field names; the values are the names in the MES payload.
+| Process | Extracted | Valid | Rejected |
+|---|---:|---:|---:|
+| Flip-chip attach | 5 | 2 | 3 |
+| Reflow | 3 | 2 | 1 |
 
-The query selects the actual measurement column. Changing only the parameter label does not change the data. Use a stable source record ID unique within the selected query result; if the source only has a composite key, return a stable composite ID in the query.
+The SQLite and simulated MES sources produce equivalent measurement results and rejection reasons for the supplied fixtures.
 
-## Optional connections
+## Extend the Pipeline
 
-- **SQL Server:** Install the matching SQL Server ODBC driver and `python -m pip install -r requirements-sqlserver.txt`. Set `SQLSERVER_CONNECTION_STRING` outside the repository and use a read-only account. Set `SOURCE = "sqlserver"`. The provided queries assume the demo table and timestamp conventions. For a real source, adapt the schema names and parameter types to the actual database. The demo's fixed-width UTC text comparisons are not a substitute for handling a production datetime column. No automatic fallback to SQLite is used.
-- **JMP:** The optional loader is intended for JMP's integrated Python environment. Open `main.py` there with the project folder on Python's import path, and set `LOAD_INTO_JMP = True`. The loader creates a numeric measurement column and retains timestamps as text. It does not create a chart. No intermediate Excel or CSV file is required by this loader.
-- **MES API:** `mes_fixture` is a simulated response, not a live API connection. A real API adapter would need the approved endpoint, authentication, and pagination before returning the same five fields.
+To add a new measurement query:
 
-**Verification boundary:** The SQLite and MES fixture paths are tested. Live SQL Server and JMP were not tested. No credentials or real equipment data are included.
+1. Add a named SQL query in `sql_query.py`.
+2. Register the corresponding measurement profile in `config.py`.
+3. Select the new query in `config.py`.
+4. Run `main.py`.
 
-## Tests and GitHub upload
+Each SQL query must return the following common fields:
 
-```sh
+- source_record_id
+- equipment_id
+- timestamp_utc
+- raw_value
+- unit
+
+The shared transformation and JMP-loading logic can remain egration
+
+Install the optional Python dependency:
+
+```bash
+python -m pip install -r requirements-sqlserver.txt
+```
+
+Configure the connection string through the environment variable:
+
+`SQLSERVER_CONNECTION_STRING`
+
+Set the source in `config.py` to:
+
+```python
+SOURCE = "sqlserver"
+```
+
+An appropriate ODBC driver, database permissions, and compatible source tables are required.
+
+Connection credentials must not be committed to GitHub.
+
+## Optional JMP Integration
+
+Run the pipeline inside JMP's integrated Python environment and enable:
+
+```python
+LOAD_INTO_JMP = True
+```
+
+The loader is designed to create a JMP data table directly from validated Python records.
+
+## Testing
+
+```bash
 python -m unittest discover -s tests -v
 ```
 
-Extract the ZIP and upload the **contents** of `equipment-log-pipeline/` to your repository so `README.md` is at the repository root. GitHub displays the code and README; the demo runs with Python, not on GitHub Pages.
+Seven tests passed during local project validation, covering source consistency, invalid records, duplicate handling, time filtering, and query extensibility.
 
-If you already uploaded the previous version, upload these updated files and remove the old `queries/` directory from your repository. It is no longer used.
+## Engineering Value
+
+This project demonstrates a configurable approach to equipment data retrieval and preparation, supporting:
+
+- Equipment troubleshooting.
+- Process parameter investigation.
+- Data quality and traceability.
+- Statistical analysis preparation.
+- Reusable manufacturing data workflows.
+
+## Project Scope and Limitations
+
+All equipment measurements are simulated for portfolio demonstration.
+
+The SQLite and simulated MES retrieval paths have been tested. Live SQL Server and JMP integrations have not been verified.
+
+This project illustrates a proposed manufacturing data workflow and does not represent Intel's confirmed internal systems or equipment data collection process.
