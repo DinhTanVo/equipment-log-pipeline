@@ -8,74 +8,7 @@ The project separates database connections, SQL queries, field mappings, and dat
 
 ## Equipment Data Retrieval Workflow
 
-```mermaid
-flowchart TD
-
-    A["01. Configuration<br/>config.py<br/>Source, query, equipment ID, time range"]
-
-    B{"02. Select Data Source"}
-
-    C[("SQLite Database<br/>Simulated equipment data")]
-    D["MES Response<br/>Simulated JSON data"]
-    S[("SQL Server<br/>Proposed integration")]
-
-    E["03A. SQL Extraction<br/>connection.py<br/>sql_query.py"]
-    F["03B. MES Field Mapping<br/>mes_fields.py"]
-
-    G["04. Standardize Records<br/>sources.py<br/>ID, equipment, timestamp, value, unit"]
-
-    H["05. Data Validation<br/>transform.py<br/>Missing values, invalid data, duplicates"]
-
-    I["Valid Measurements<br/>Clean and structured data"]
-    J["Rejected Records<br/>Source ID and rejection reason"]
-
-    K["06. JMP Integration<br/>jmp_loader.py<br/>Native JMP data table"]
-
-    L["Engineering Analysis<br/>Distribution, Boxplot, SPC"]
-
-    A --> B
-    B --> C
-    B --> D
-    B -.-> S
-
-    C --> E
-    S -.-> E
-    D --> F
-
-    E --> G
-    F --> G
-    G --> H
-
-    H -->|Valid| I
-    H -->|Rejected| J
-
-    I -.-> K
-    K -.-> L
-
-    classDef config fill:#17232D,stroke:#17232D,color:#FFFFFF
-    classDef source fill:#EAF0F2,stroke:#526675,color:#17232D
-    classDef process fill:#E0F2F0,stroke:#00796F,color:#17232D
-    classDef decision fill:#FFF4DD,stroke:#C28A35,color:#17232D
-    classDef valid fill:#00796F,stroke:#00796F,color:#FFFFFF
-    classDef rejected fill:#FCE8E6,stroke:#B84A4A,color:#732828
-    classDef optional fill:#EDF0F4,stroke:#68798A,color:#17232D,stroke-dasharray:5 5
-
-    class A config
-    class B decision
-    class C,D source
-    class E,F,G,H process
-    class I valid
-    class J rejected
-    class S,K,L optional
-```
-
-**Solid arrows:** Implemented and tested demo workflow.
-
-**Dashed arrows:** Proposed SQL Server and JMP integration.
-
-**Note:** All equipment data is simulated. This workflow
-represents a proposed engineering approach, not Intel's
-confirmed internal data architecture.
+![Equipment Log Retrieval Workflow](./equipment-log-flow.png)
 
 ### 01. Configuration
 
